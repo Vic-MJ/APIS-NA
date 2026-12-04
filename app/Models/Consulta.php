@@ -10,6 +10,8 @@ class Consulta extends Model
     protected $collection = 'consultas';
 
     protected $fillable = [
+        'id_usuario',
+        'id_nutriologo',
         'usuario_cliente', // { id_usuario, nombre: { nombres, apellido_p, apellido_m } }
         'nombre', // { nombres, apellido_p, apellido_m }
         'nutriologo', // { id_usuario, nombre: { nombres, apellido_p, apellido_m } }
