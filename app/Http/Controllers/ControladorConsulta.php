@@ -7,22 +7,41 @@ use Illuminate\Http\Request;
 
 class ControladorConsulta extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Consulta::all());
+        $usuario = $request->user();
+
+        // Filtrar solo las consultas del usuario autenticado
+        $consultas = Consulta::where('id_usuario', $usuario->_id)
+            ->orWhere('usuario_cliente.id_usuario', $usuario->_id)
+            ->orderBy('fecha_hora', 'desc')
+            ->get();
+        return response()->json($consultas);
     }
 
     public function store(Request $request)
     {
+        $usuario = $request->user();
+
         $datos = $request->validate([
-            'usuario_cliente' => 'required|array',
-            'nutriologo' => 'required|array',
-            'fecha_hora' => 'required|date',
-            'tipo' => 'required|string',
-            'estatus' => 'required|string',
+            'usuario_cliente' => 'nullable|array',
+            'nutriologo'      => 'nullable|array',
+            'fecha_hora'      => 'required',
+            'tipo'            => 'required|string',
+            'estatus'         => 'required|string',
         ]);
 
-        $consulta = Consulta::create($request->all());
+        // Asegurar que el id_usuario sea el del usuario autenticado
+        $datosParaCrear = $request->all();
+        $datosParaCrear['id_usuario'] = $usuario->_id;
+
+        // Si viene un nutriólogo en el request, guardamos también su id_nutriologo
+        if ($request->has('nutriologo') && isset($request->nutriologo['id_usuario'])) {
+            $datosParaCrear['id_nutriologo'] = $request->nutriologo['id_usuario'];
+        }
+
+        $consulta = Consulta::create($datosParaCrear);
+
         return response()->json($consulta, 201);
     }
 
@@ -47,7 +66,10 @@ class ControladorConsulta extends Controller
 
     public function porUsuario($usuarioId)
     {
-        $consultas = Consulta::where('usuario_cliente.id_usuario', (int)$usuarioId)->get();
+        $consultas = Consulta::where('id_usuario', $usuarioId)
+            ->orWhere('usuario_cliente.id_usuario', $usuarioId)
+            ->get();
+
         return response()->json($consultas);
     }
 }
