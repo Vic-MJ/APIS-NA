@@ -3,6 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Usuario;
+use App\Models\Comida;
+use App\Models\Actividad;
+use App\Models\Wearable;
+use App\Models\Consulta;
+use App\Models\Dieta;
+use App\Models\Mensaje;
+use App\Models\Notificacion;
+use App\Models\Paciente;
+use App\Models\Nutriologo;
+use App\Models\Configuracion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -128,6 +138,91 @@ class PerfilControlador extends Controller
         return response()->json([
             'mensaje' => 'Identificación actualizada correctamente',
             'usuario' => $usuario
+        ]);
+    }
+
+    public function eliminarCuenta(Request $request)
+    {
+        $usuario = Auth::user();
+
+        if (!$usuario) {
+            return response()->json(['mensaje' => 'Usuario no autenticado.'], 401);
+        }
+
+        $correoNormalizado = strtolower(trim((string) $usuario->correo));
+        if ($usuario->rol === 'admin' || $correoNormalizado === 'nourish.app.services@gmail.com') {
+            return response()->json([
+                'mensaje' => 'La cuenta de administrador principal no puede eliminarse desde esta pantalla.'
+            ], 403);
+        }
+
+        $request->validate([
+            'password' => 'required|string',
+        ]);
+
+        if (!Hash::check($request->password, $usuario->password)) {
+            return response()->json([
+                'mensaje' => 'La contraseña ingresada es incorrecta.'
+            ], 422);
+        }
+
+        $uid = (string) $usuario->_id;
+
+        if ($usuario->ine_frente) {
+            Storage::disk('public')->delete($usuario->ine_frente);
+        }
+        if ($usuario->ine_reverso) {
+            Storage::disk('public')->delete($usuario->ine_reverso);
+        }
+
+        Comida::where('usuario_id', $uid)->delete();
+
+        Actividad::where('usuario_id', $uid)
+            ->orWhere('id_usuario', $uid)
+            ->delete();
+
+        Wearable::where('usuario_id', $uid)
+            ->orWhere('usuario_cliente.id_usuario', $uid)
+            ->delete();
+
+        Consulta::where('id_usuario', $uid)
+            ->orWhere('id_nutriologo', $uid)
+            ->orWhere('usuario_cliente.id_usuario', $uid)
+            ->orWhere('nutriologo.id_usuario', $uid)
+            ->delete();
+
+        Dieta::where('usuario_cliente.id_usuario', $uid)
+            ->orWhere('nutriologo.id_usuario', $uid)
+            ->delete();
+
+        Mensaje::where('emisor_id', $uid)
+            ->orWhere('receptor_id', $uid)
+            ->delete();
+
+        Notificacion::where('usuario_id', $uid)->delete();
+
+        Paciente::where('usuario_cliente.id_usuario', $uid)->delete();
+
+        if ($usuario->rol === 'nutriologo') {
+            Usuario::where('nutriologo_id', $uid)->update(['nutriologo_id' => null]);
+            Nutriologo::where('usuario.id_usuario', $uid)->delete();
+        } else {
+            $nutriologos = Nutriologo::where('pacientes', $uid)->get();
+            foreach ($nutriologos as $nutri) {
+                $lista = is_array($nutri->pacientes) ? $nutri->pacientes : [];
+                $nutri->pacientes = array_values(array_filter($lista, fn ($idP) => (string) $idP !== $uid));
+                $nutri->save();
+            }
+        }
+
+        Configuracion::where('clave', 'verif_correo_' . $correoNormalizado)->delete();
+
+        $usuario->tokens()->delete();
+        $usuario->delete();
+
+        return response()->json([
+            'mensaje' => 'Tu cuenta y todos tus datos han sido eliminados permanentemente.',
+            'eliminado' => true
         ]);
     }
 }

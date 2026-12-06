@@ -120,5 +120,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [PerfilControlador::class, 'obtenerPerfil']);
         Route::post('/actualizar', [PerfilControlador::class, 'actualizarPerfil']);
         Route::post('/identificacion', [PerfilControlador::class, 'actualizarIdentificacion']);
+        Route::delete('/eliminar-cuenta', [PerfilControlador::class, 'eliminarCuenta']);
+        Route::post('/eliminar-cuenta', [PerfilControlador::class, 'eliminarCuenta']);
     });
 });
