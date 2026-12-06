@@ -47,15 +47,15 @@ class ControladorEquivalenciaAlimento extends Controller
     /**
      * Busca el alimento y sus equivalentes en una sola petición a Edamam
      */
-    public function buscarEquivalentes(Request $request)
+        public function buscarEquivalentes(Request $request)
     {
         $query = $request->query('q');
         if (empty($query)) {
             return response()->json(['mensaje' => 'Falta el parámetro q'], 400);
         }
 
-        $appId  = env('EDAMAM_APP_ID');
-        $appKey = env('EDAMAM_APP_KEY');
+        $appId  = config('services.edamam.app_id', env('EDAMAM_APP_ID'));
+        $appKey = config('services.edamam.app_key', env('EDAMAM_APP_KEY'));
 
         // Si faltan credenciales, recurrir a la respuesta mock
         if (empty($appId) || empty($appKey)) {
@@ -63,15 +63,19 @@ class ControladorEquivalenciaAlimento extends Controller
         }
 
         try {
-            // Realizar una única llamada a Edamam (ultra rápido)
             $response = Http::get('https://api.edamam.com/api/food-database/v2/parser', [
                 'app_id'  => $appId,
                 'app_key' => $appKey,
                 'ingr'    => $query,
             ]);
 
+            // 💡 MEJORA: Devolver el detalle exacto de Edamam si la API falla
             if ($response->failed()) {
-                return response()->json(['mensaje' => 'Error al consultar Edamam'], 500);
+                return response()->json([
+                    'mensaje' => 'Error devuelto por Edamam API',
+                    'status_edamam' => $response->status(),
+                    'detalle_edamam' => $response->json() ?? $response->body()
+                ], $response->status());
             }
 
             $hints = $response->json('hints', []);
@@ -124,7 +128,6 @@ class ControladorEquivalenciaAlimento extends Controller
             return response()->json(['mensaje' => 'Error de conexión: ' . $e->getMessage()], 500);
         }
     }
-
     private function respuestaMock(string $query)
     {
         return response()->json([
