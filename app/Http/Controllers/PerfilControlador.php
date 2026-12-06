@@ -22,40 +22,56 @@ class PerfilControlador extends Controller
         $usuario = Auth::user();
 
         $request->validate([
-            'nombres' => 'required|string|max:255',
-            'apellido_p' => 'required|string|max:255',
+            'nombres' => 'sometimes|required|string|max:255',
+            'apellido_p' => 'sometimes|required|string|max:255',
             'apellido_m' => 'nullable|string|max:255',
-            'correo' => 'required|email|unique:usuarios,correo,' . $usuario->_id . ',_id',
+            'correo' => 'sometimes|required|email|unique:usuarios,correo,' . $usuario->_id . ',_id',
             'password' => 'nullable|string|min:8|confirmed',
             'cedula' => 'nullable|string',
             'tipo_cedula' => 'nullable|string',
+            'peso_kg' => 'nullable|numeric|min:20|max:350',
+            'pesoKg' => 'nullable|numeric|min:20|max:350',
+            'altura_metros' => 'nullable|numeric|min:0.5|max:2.6',
+            'alturaMetros' => 'nullable|numeric|min:0.5|max:2.6',
+            'edad' => 'nullable|integer|min:5|max:120',
+            'meta_calorica' => 'nullable|numeric|min:800|max:8000',
+            'metaCalorica' => 'nullable|numeric|min:800|max:8000',
         ]);
 
-        $usuario->nombre = [
-            'nombres' => $request->nombres,
-            'apellido_p' => $request->apellido_p,
-            'apellido_m' => $request->apellido_m,
-        ];
+        if ($request->filled('nombres') || $request->filled('apellido_p')) {
+            $nombreActual = is_array($usuario->nombre) ? $usuario->nombre : [];
+            $usuario->nombre = [
+                'nombres' => $request->input('nombres', $nombreActual['nombres'] ?? ''),
+                'apellido_p' => $request->input('apellido_p', $nombreActual['apellido_p'] ?? ''),
+                'apellido_m' => $request->input('apellido_m', $nombreActual['apellido_m'] ?? ''),
+            ];
+        }
 
-        $usuario->correo = $request->correo;
+        if ($request->filled('correo')) {
+            $usuario->correo = strtolower(trim($request->correo));
+        }
 
         if ($request->filled('password')) {
             $usuario->password = Hash::make($request->password);
         }
 
         if ($usuario->rol === 'nutriologo') {
-            $usuario->cedula = $request->cedula;
-            $usuario->tipo_cedula = $request->tipo_cedula;
+            if ($request->has('cedula')) {
+                $usuario->cedula = $request->cedula;
+            }
+            if ($request->has('tipo_cedula')) {
+                $usuario->tipo_cedula = $request->tipo_cedula;
+            }
         }
-        if ($usuario->rol === 'paciente') {
-            $usuario->tipo_paciente = $request->tipo_paciente ?? 'free';
+        if ($usuario->rol === 'paciente' && $request->filled('tipo_paciente')) {
+            $usuario->tipo_paciente = $request->tipo_paciente;
         }
 
         if ($request->filled('peso_kg') || $request->filled('pesoKg')) {
-            $usuario->peso_kg = (float) ($request->peso_kg ?? $request->pesoKg);
+            $usuario->peso_kg = round((float) ($request->peso_kg ?? $request->pesoKg), 1);
         }
         if ($request->filled('altura_metros') || $request->filled('alturaMetros')) {
-            $usuario->altura_metros = (float) ($request->altura_metros ?? $request->alturaMetros);
+            $usuario->altura_metros = round((float) ($request->altura_metros ?? $request->alturaMetros), 2);
         }
         if ($request->filled('edad')) {
             $usuario->edad = (int) $request->edad;
@@ -80,7 +96,7 @@ class PerfilControlador extends Controller
 
         return response()->json([
             'mensaje' => 'Perfil actualizado correctamente',
-            'usuario' => $usuario
+            'usuario' => $usuario->fresh()
         ]);
     }
 

@@ -12,27 +12,27 @@ class ControladorActividad extends Controller
      */
     public function index(Request $request)
     {
-        $usuarioId = auth()->id()??$request->input('usuario_id')??$request->input('usuarioId');
-         if ($usuarioId) {
-            $actividades = Actividad::where('id_usuario', $usuarioId)
-                ->orWhere('usuario_id', $usuarioId)
+        $usuarioId = auth()->id() ?? $request->input('usuario_id') ?? $request->input('usuarioId');
+        if ($usuarioId) {
+            $usuarioIdStr = (string)$usuarioId;
+            $actividades = Actividad::where('id_usuario', $usuarioIdStr)
+                ->orWhere('usuario_id', $usuarioIdStr)
                 ->orderBy('created_at', 'desc')
-                .get();
-            
-        return response()->json($actividades);
-    }
+                ->get();
 
-    // Fallback si no viene autenticado
-    return response()->json(Actividad::orderBy('created_at', 'desc')->get());
-}
+            return response()->json($actividades);
+        }
+
+        return response()->json([]);
+    }
 
     /**
      * Guardar una nueva actividad física aceptando múltiples formatos de payload desde Android
      */
     public function store(Request $request)
     {
-        // Soporte flexible para los nombres de campos que envía la App Android
-        $usuarioId = auth () -> id() ?? $request -> input('usuario_id')?? $request -> input ('usuarioId');
+        $usuarioId = auth()->id() ?? $request->input('usuario_id') ?? $request->input('usuarioId');
+        $usuarioIdStr = $usuarioId ? (string)$usuarioId : null;
         $tipo = $request->input('tipo') ?? $request->input('nombre') ?? 'Cardio';
         $duracionMin = $request->input('duracion_min') ?? $request->input('duracion') ?? 30;
         $calorias = $request->input('calorias_quemadas') ?? $request->input('calorias') ?? 0;
@@ -48,8 +48,8 @@ class ControladorActividad extends Controller
             'fecha'             => $request->input('fecha') ?? now()->toDateString(),
             'intensidad'        => $intensidad,
             'hora'              => now()->toTimeString(),
-            'id_usuario'        => $usuarioId,
-            'usuario_id'        => $usuarioId
+            'id_usuario'        => $usuarioIdStr,
+            'usuario_id'        => $usuarioIdStr
         ]);
 
         return response()->json($actividad, 201);

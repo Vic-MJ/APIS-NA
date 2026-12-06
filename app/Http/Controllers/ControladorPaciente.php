@@ -155,7 +155,7 @@ class ControladorPaciente extends Controller
     public function expedienteClinico($usuarioId)
     {
         $pacienteUsuario = \App\Models\Usuario::where('_id', (string)$usuarioId)->first();
-        $comidas = \App\Models\Comida::orderBy('created_at', 'desc')->take(14)->get();
+        $comidas = \App\Models\Comida::where('usuario_id', (string)$usuarioId)->orderBy('created_at', 'desc')->take(14)->get();
         $actividades = \App\Models\Actividad::where('usuario_id', (string)$usuarioId)->orderBy('created_at', 'desc')->take(15)->get();
         $wearable = \App\Models\Wearable::where('usuario_id', (string)$usuarioId)
             ->orWhere('usuario_cliente.id_usuario', (string)$usuarioId)

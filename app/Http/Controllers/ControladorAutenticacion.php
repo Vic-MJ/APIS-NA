@@ -39,6 +39,15 @@ class ControladorAutenticacion extends Controller
                 'regex:/[!@#$%^&*(),.?":{}|<>]/',
             ],
             'rol' => 'required|in:paciente,nutriologo',
+            'peso_kg' => 'nullable|numeric|min:20|max:350',
+            'pesoKg' => 'nullable|numeric|min:20|max:350',
+            'altura_metros' => 'nullable|numeric|min:0.5|max:2.6',
+            'alturaMetros' => 'nullable|numeric|min:0.5|max:2.6',
+            'edad' => 'nullable|integer|min:5|max:120',
+            'meta_calorica' => 'nullable|numeric|min:800|max:8000',
+            'metaCalorica' => 'nullable|numeric|min:800|max:8000',
+            'medidas' => 'nullable|array',
+            'alergias' => 'nullable|array',
         ];
 
         if ($request->rol === 'nutriologo') {
@@ -56,6 +65,28 @@ class ControladorAutenticacion extends Controller
         $esCorreoAdmin = ($correoNormalizado === 'nourish.app.services@gmail.com');
         $rolSolicitado = $esCorreoAdmin ? 'admin' : $request->rol;
 
+        $pesoRaw = $request->input('peso_kg', $request->input('pesoKg'));
+        $alturaRaw = $request->input('altura_metros', $request->input('alturaMetros'));
+        $edadRaw = $request->input('edad');
+        $metaRaw = $request->input('meta_calorica', $request->input('metaCalorica'));
+
+        $pesoKg = ($pesoRaw !== null && $pesoRaw !== '') ? round((float)$pesoRaw, 1) : null;
+        $alturaMetros = ($alturaRaw !== null && $alturaRaw !== '') ? round((float)$alturaRaw, 2) : null;
+        $edad = ($edadRaw !== null && $edadRaw !== '') ? (int)$edadRaw : null;
+
+        if ($metaRaw !== null && $metaRaw !== '') {
+            $metaCalorica = (int)$metaRaw;
+        } elseif ($pesoKg !== null && $alturaMetros !== null && $edad !== null) {
+            $tmb = (10 * $pesoKg) + (6.25 * ($alturaMetros * 100)) - (5 * $edad) + 5;
+            $metaCalorica = (int)max(1200, min(5000, round(($tmb * 1.375) / 50) * 50));
+        } else {
+            $metaCalorica = 2000;
+        }
+
+        $historialPeso = $pesoKg !== null
+            ? [['fecha' => 'Registro', 'peso' => $pesoKg]]
+            : [];
+
         $usuario = Usuario::create([
             'nombre' => [
                 'nombres' => $request->nombres,
@@ -70,6 +101,13 @@ class ControladorAutenticacion extends Controller
             'estado_validacion' => $rolSolicitado === 'nutriologo' ? 'aprobado' : 'n/a',
             'tipo_paciente' => $rolSolicitado === 'paciente' ? 'free' : null,
             'correo_verificado' => true,
+            'peso_kg' => $pesoKg,
+            'altura_metros' => $alturaMetros,
+            'edad' => $edad,
+            'meta_calorica' => $metaCalorica,
+            'historial_peso' => $historialPeso,
+            'medidas' => is_array($request->medidas) ? $request->medidas : null,
+            'alergias' => is_array($request->alergias) ? $request->alergias : [],
         ]);
 
         $token = $usuario->createToken('token_acceso')->plainTextToken;
@@ -97,7 +135,7 @@ class ControladorAutenticacion extends Controller
 
         return response()->json([
             'mensaje' => 'Usuario registrado exitosamente',
-            'usuario' => $usuario,
+            'usuario' => $usuario->fresh(),
             'token' => $token,
         ], 201);
     }
